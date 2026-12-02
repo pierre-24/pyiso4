@@ -131,7 +131,7 @@ class Abbreviate:
         ltwa_suffix = PrefixTree()
 
         # get LTWA
-        with open(ltwa_file) as f:
+        with open(ltwa_file, encoding='utf-8') as f:
             first_line = True
             for line in f.readlines():
                 if first_line:
@@ -149,7 +149,7 @@ class Abbreviate:
         # get stopwords
         stopwds = []
         if stopwords is not None:
-            with open(stopwords) as f:
+            with open(stopwords, encoding='utf-8') as f:
                 stopwds = [w.strip() for w in f.readlines()]
 
         return cls(ltwa_prefix, ltwa_suffix, stopwds)
