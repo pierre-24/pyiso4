@@ -137,7 +137,7 @@ class TestAbbreviate(unittest.TestCase):
         self.abbreviate = Abbreviate.create()
 
     def test_abbreviations(self) -> None:
-        with open(pathlib.Path(__file__).parent / 'tests.tsv') as f:
+        with open(pathlib.Path(__file__).parent / 'tests.tsv', encoding='utf-8') as f:
             for line in f.readlines():
                 fields = line.split('\t')
                 self.assertEqual(fields[1].strip(), self.abbreviate(fields[0].strip(), remove_part=True))
