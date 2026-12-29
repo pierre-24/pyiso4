@@ -1,4 +1,4 @@
-from typing import List, Iterable, Optional
+from typing import Callable, List, Iterable, Optional
 from enum import Enum, unique
 from unicodedata import normalize
 import re
@@ -76,8 +76,8 @@ class Lexer:
 
         self.count += 1
 
-    def tokenize(self) -> Iterable[Token]:
-        def yield_hyphenated(word: str, base_pos: int) -> Iterable[Token]:
+    def tokenize(self, is_abbreviation: Optional[Callable[[str], bool]] = None) -> Iterable[Token]:
+        def yield_hyphenated(word: str, base_pos: int, abbreviated: bool = False) -> Iterable[Token]:
             is_first = True
             len_ = 0
             for w in word.split('-'):
@@ -87,7 +87,10 @@ class Lexer:
                     yield Token(TokenType.HYPHEN, '-', base_pos + len_)
                     len_ += 1
 
-                yield Token(TokenType.WORD, w, base_pos + len_)
+                if abbreviated and len_ + len(w) == len(word):
+                    yield Token(TokenType.ABBREVIATION, w + DOT, base_pos + len_)
+                else:
+                    yield Token(TokenType.WORD, w, base_pos + len_)
                 len_ += len(w)
 
         was_part = -2
@@ -112,6 +115,7 @@ class Lexer:
             if len(word) > 0:
                 # check if abbreviation
                 ends_with_dot = len(end_symbols) > 0 and end_symbols[0] == DOT
+                single_dot = ends_with_dot and not end_symbols.startswith('...')
                 if ends_with_dot and (word in COMMON_ABBRV or word.count(DOT) > 0):
                     end_symbols = end_symbols[1:]
                     yield Token(TokenType.ABBREVIATION, word + DOT, self.start_word)
@@ -131,6 +135,10 @@ class Lexer:
                 elif lower_word in PARTS:
                     yield Token(TokenType.PART, word, self.start_word)
                     was_part = self.count
+                # Keep the period of an LTWA abbreviation, including the last word of a compound.
+                elif single_dot and is_abbreviation and is_abbreviation(word.rpartition('-')[2]):
+                    end_symbols = end_symbols[1:]
+                    yield from yield_hyphenated(word, self.start_word, abbreviated=True)
                 # check if ordinal (preceded by PART)
                 elif IS_ORDINAL.fullmatch(word) and self.count == was_part + 1:
                     yield Token(TokenType.ORDINAL, word, self.start_word)

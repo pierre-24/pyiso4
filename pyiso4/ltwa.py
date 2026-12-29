@@ -119,6 +119,7 @@ class Abbreviate:
         self.ltwa_suffix = ltwa_suffix
 
         self.stopwords = stopwords
+        self.abbreviations: set[str] = set()
 
     @classmethod
     def create(cls,
@@ -129,6 +130,8 @@ class Abbreviate:
 
         ltwa_prefix = PrefixTree()
         ltwa_suffix = PrefixTree()
+        abbreviations = set()
+        full_words = set()
 
         # get LTWA
         with open(ltwa_file, encoding='utf-8') as f:
@@ -140,6 +143,9 @@ class Abbreviate:
                 if line == '\n':
                     continue
                 pattern = Pattern.from_line(line)
+                if pattern.replacement.endswith('.'):
+                    abbreviations.add(Pattern.normalize(pattern.replacement[:-1]))
+                    full_words.add(pattern.pattern)
                 key = pattern.to_key()
                 if pattern.start_with_dash:
                     ltwa_suffix.insert(key[::-1], pattern)
@@ -152,7 +158,13 @@ class Abbreviate:
             with open(stopwords, encoding='utf-8') as f:
                 stopwds = [w.strip() for w in f.readlines()]
 
-        return cls(ltwa_prefix, ltwa_suffix, stopwds)
+        result = cls(ltwa_prefix, ltwa_suffix, stopwds)
+        # Prefer an explicit full word such as "journal" over a homonymous abbreviation.
+        result.abbreviations = abbreviations - full_words
+        return result
+
+    def _is_abbreviation(self, word: str) -> bool:
+        return Pattern.normalize(word) in self.abbreviations
 
     def _potential_matches(self,
                            sentence: str,
@@ -235,7 +247,7 @@ class Abbreviate:
         prev_article = None
 
         # filter tokens
-        for token in lexer.tokenize():
+        for token in lexer.tokenize(self._is_abbreviation):
             # Remove all articles, as per Section 7.1.7
             if token.type == TokenType.ARTICLE:
                 prev_article = token
